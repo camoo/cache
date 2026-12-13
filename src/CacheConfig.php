@@ -158,8 +158,8 @@ readonly class CacheConfig
     /**
      * Direct construction disables serialized PHP objects by default. The
      * array factory enables them by default for backwards compatibility.
-     * Set allow_serialized_classes to false when cache data may be modified
-     * by an untrusted party.
+     * Use authenticated encryption and restrict write access to the cache
+     * backend when storing serialized PHP values.
      */
     public function allowsSerializedClasses(): bool
     {

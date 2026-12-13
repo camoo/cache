@@ -20,14 +20,14 @@ interface CacheSystemFactoryInterface
     public const CACHE_TTL = 300;
 
     /**
-     * @param array<string,string|int> $options
+     * @param array<string, mixed> $options
      *
      * @throws Throwable
      */
     public function getFileSystemAdapter(array $options = []): FilesystemAdapter;
 
     /**
-     * @param array<string,string|int> $options
+     * @param array<string, mixed> $options
      *
      * @throws Throwable
      */

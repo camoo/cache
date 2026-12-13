@@ -7,6 +7,7 @@ namespace Camoo\Cache\Factory;
 use Camoo\Cache\Exception\AppCacheException as Exception;
 use Camoo\Cache\Helper\TtlParser;
 use Camoo\Cache\Interfaces\CacheSystemFactoryInterface;
+use Camoo\Cache\Marshaller\StringMarshaller;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Throwable;
@@ -79,7 +80,8 @@ final class CacheSystemFactory implements CacheSystemFactoryInterface
             $redisAdapter = new RedisAdapter(
                 RedisAdapter::createConnection($connection, ['timeout' => (float) $options['timeout']]),
                 $options['namespace'] ?? CacheSystemFactoryInterface::CACHE_DIRNAME,
-                $this->ttlParser->toSeconds($options['ttl'] ?? CacheSystemFactoryInterface::CACHE_TTL)
+                $this->ttlParser->toSeconds($options['ttl'] ?? CacheSystemFactoryInterface::CACHE_TTL),
+                ($options['stringValuesOnly'] ?? false) ? new StringMarshaller() : null
             );
         } catch (Throwable $exception) {
             throw new Exception('Failed to create Redis Adapter: ' . $exception->getMessage(), 0, $exception);
@@ -111,7 +113,8 @@ final class CacheSystemFactory implements CacheSystemFactoryInterface
             $this->ttlParser->toSeconds($ttl),
             rtrim($options['tmpPath'], DIRECTORY_SEPARATOR) .
             DIRECTORY_SEPARATOR .
-            trim($options['dirname'], DIRECTORY_SEPARATOR)
+            trim($options['dirname'], DIRECTORY_SEPARATOR),
+            ($options['stringValuesOnly'] ?? false) ? new StringMarshaller() : null
         );
     }
 

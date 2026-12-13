@@ -15,7 +15,7 @@ class Filesystem extends Base implements CacheInterface, StampedeProtectionInter
 
     private ?FilesystemAdapter $cache = null;
 
-    /** @param array<string, string|int> $options */
+    /** @param array<string, mixed> $options */
     public function __construct(array $options = [])
     {
         $this->cache ??= $this->loadFactory()->getFileSystemAdapter($options);
