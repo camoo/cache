@@ -51,6 +51,48 @@ class CacheTest extends TestCase
         $this->assertFalse($this->cache->read($key));
     }
 
+    public function testReadsExistingSerializedEntriesFromTheFilesystem(): void
+    {
+        $cache = $this->cache->withConfig(new CacheConfig(Filesystem::class, encrypt: false));
+        $value = "binary\0\";value\xff";
+
+        $this->assertTrue((new Filesystem())->set('existing-entry', serialize($value)));
+        $this->assertSame($value, $cache->get('existing-entry'));
+    }
+
+    public function testEncryptedCacheRoundTripsAnEmptyStringWithoutSerialization(): void
+    {
+        $cache = $this->cache->withConfig(new CacheConfig(
+            Filesystem::class,
+            serialize: false,
+            cryptoSalt: $this->config->getCryptoSalt()
+        ));
+
+        $this->assertTrue($cache->set('empty-string', ''));
+        $this->assertSame('', $cache->get('empty-string', 'fallback'));
+    }
+
+    public function testSerializedCacheTreatsAnEntryFromRawModeAsAMiss(): void
+    {
+        $cache = $this->cache->withConfig(new CacheConfig(Filesystem::class, encrypt: false));
+
+        $this->assertTrue((new Filesystem())->set('raw-entry', ['value' => 42]));
+        $this->assertSame('fallback', $cache->get('raw-entry', 'fallback'));
+    }
+
+    public function testRawCacheReturnsMixedValuesAndUsesTheDefaultForMisses(): void
+    {
+        $cache = $this->cache->withConfig(new CacheConfig(Filesystem::class, serialize: false, encrypt: false));
+        $values = ['array' => ['a' => 1], 'null' => null, 'false' => false];
+
+        $this->assertTrue($cache->setMultiple($values));
+        $this->assertSame($values + ['missing' => 'fallback'], $cache->getMultiple(
+            ['array', 'null', 'false', 'missing'],
+            'fallback'
+        ));
+        $this->assertFalse($cache->read('missing'));
+    }
+
     public function testClear(): void
     {
         $this->cache->write('key1', 'value1');

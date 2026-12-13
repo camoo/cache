@@ -95,21 +95,17 @@ class Cache implements Psr16CacheInterface
     /** @throws InvalidArgumentException */
     public function read(string $key): mixed
     {
-        $this->ensureConfigured();
-
-        $value = $this->adapter->get($this->formatKey($key));
-
-        return $this->prepareValueFromStorage($value);
+        return $this->get($key, false);
     }
 
     /** @throws InvalidArgumentException */
     public function get(string $key, mixed $default = null): mixed
     {
-        if (!$this->check($key)) {
-            return $default;
-        }
+        $this->ensureConfigured();
+        $miss = new stdClass();
+        $value = $this->adapter->get($this->formatKey($key), $miss);
 
-        return $this->read($key);
+        return $value === $miss ? $default : $this->prepareValueFromStorage($value);
     }
 
     /** @throws InvalidArgumentException */
@@ -199,11 +195,7 @@ class Cache implements Psr16CacheInterface
             $beta
         );
 
-        if ($this->config->withSerialization() || $this->config->withEncryption()) {
-            return $this->prepareValueFromStorage(is_string($stored) ? $stored : null);
-        }
-
-        return $stored;
+        return $this->prepareValueFromStorage($stored);
     }
 
     public function clear(): bool
@@ -233,7 +225,12 @@ class Cache implements Psr16CacheInterface
 
             throw new AppException('Cache adapter class ' . $class . ' not found.');
         }
-        $self->adapter = new $class($self->config->getOptions());
+        $options = $self->config->getOptions();
+        if (is_a($class, Filesystem::class, true) || is_a($class, RedisEngine::class, true)) {
+            $options['stringValuesOnly'] = $self->config->withSerialization() || $self->config->withEncryption();
+        }
+
+        $self->adapter = new $class($options);
     }
 
     private function prepareValueForStorage(mixed $value): mixed
@@ -257,13 +254,20 @@ class Cache implements Psr16CacheInterface
         return $value;
     }
 
-    private function prepareValueFromStorage(?string $value): mixed
+    private function prepareValueFromStorage(mixed $value): mixed
     {
-        if ($value === null) {
-            return false;
+        $encrypted = $this->config?->withEncryption();
+        $serialized = $this->config?->withSerialization();
+
+        if (!$encrypted && !$serialized) {
+            return $value;
         }
 
-        if (!empty($value) && $this->config?->withEncryption()) {
+        if (!is_string($value)) {
+            throw new AppException('Expected a string from the cache adapter.');
+        }
+
+        if ($encrypted) {
             try {
                 $value = $this->decrypt($value);
             } catch (Throwable $exception) {
@@ -271,9 +275,9 @@ class Cache implements Psr16CacheInterface
             }
         }
 
-        if ($this->config?->withSerialization()) {
+        if ($serialized) {
             $unserialized = @unserialize($value, [
-                'allowed_classes' => $this->config->allowsSerializedClasses(),
+                'allowed_classes' => $this->config?->allowsSerializedClasses() ?? false,
             ]);
 
             // `false` is a valid serialized value, but any other failed

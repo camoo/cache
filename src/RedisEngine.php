@@ -15,7 +15,7 @@ class RedisEngine extends Base implements CacheInterface, StampedeProtectionInte
 
     private ?RedisAdapter $cache = null;
 
-    /** @param array<string,string|int> $options */
+    /** @param array<string, mixed> $options */
     public function __construct(array $options = [])
     {
         $this->cache ??= $this->loadFactory()->getRedisAdapter($options);

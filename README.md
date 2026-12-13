@@ -113,13 +113,20 @@ The Compose test image enables the PHP Redis extension and connects to the
 isolated Redis service on database 15. The Redis service is not exposed on the
 host, so the test instance is safe to discard after the run.
 
-Serialized PHP classes are supported by `CacheConfig::fromArray()` by default
-for backwards compatibility. Direct `CacheConfig` construction disables them
-by default. Set `allow_serialized_classes` to `false` explicitly when cache
-contents may be modified by an untrusted party.
-
 # Advanced Configuration
 
 Camoo Cache can be tailored with various settings, including namespace management, prefixing keys, and adjusting the
 underlying adapter's options.
 Consult the full configuration options in the `\Camoo\Cache\CacheConfig` class for more details.
+
+## Cache Storage Security
+
+Restrict write access to the cache directory or Redis namespace to trusted
+application processes. With encryption configured, the built-in adapters read
+stored values as strings, and Camoo authenticates each ciphertext before
+deserializing its contents.
+
+`CacheConfig::fromArray()` allows serialized PHP classes by default for
+compatibility. Direct construction disables class hydration by default.
+Set `allow_serialized_classes` to `false` to restrict class hydration in
+array-based configuration. PHP deserialization still requires trusted data.

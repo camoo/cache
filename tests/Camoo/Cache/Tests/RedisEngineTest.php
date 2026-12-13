@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Camoo\Cache\Tests;
 
+use Camoo\Cache\Cache;
+use Camoo\Cache\CacheConfig;
 use Camoo\Cache\RedisEngine;
 use PHPUnit\Framework\TestCase;
 
@@ -11,19 +13,22 @@ class RedisEngineTest extends TestCase
 {
     private RedisEngine $cacheEngine;
 
+    /** @var array<string, string|int> */
+    private array $options;
+
     protected function setUp(): void
     {
         if (!class_exists('Redis') && !class_exists('Predis\\Client')) {
             $this->markTestSkipped('Redis extension or predis is not installed.');
         }
 
-        $options = [
+        $this->options = [
             'server' => getenv('REDIS_HOST') ?: '127.0.0.1',
             'port' => (int) (getenv('REDIS_PORT') ?: 6379),
             //'password' => 'password', // Ensure this is aligned with your Redis setup or environment
             'database' => (int) (getenv('REDIS_DATABASE') ?: 0),
         ];
-        $this->cacheEngine = new RedisEngine($options);
+        $this->cacheEngine = new RedisEngine($this->options);
     }
 
     protected function tearDown(): void
@@ -51,6 +56,22 @@ class RedisEngineTest extends TestCase
 
         $result = $this->cacheEngine->has($key);
         $this->assertFalse($result);
+    }
+
+    public function testReadsExistingSerializedEntriesFromRedis(): void
+    {
+        $cache = new Cache(CacheConfig::fromArray($this->options + [
+            'className' => RedisEngine::class,
+            'encrypt' => false,
+        ]));
+        $value = ['data' => "binary\0\";value\xff", 'empty' => ''];
+
+        $this->assertTrue($this->cacheEngine->set('existing-entry', serialize($value)));
+        $this->assertSame($value, $cache->get('existing-entry'));
+        $this->assertTrue($cache->set('new-entry', $value));
+        $this->assertSame(serialize($value), $this->cacheEngine->get('new-entry'));
+        $this->assertSame($value, $cache->remember('remember-entry', static fn (): array => $value, 60, 0.0));
+        $this->assertSame($value, $cache->remember('remember-entry', static fn (): string => 'miss', 60, 0.0));
     }
 
     public function testClear(): void
